@@ -34,7 +34,7 @@ export function MapPanel({ position, onClose }: MapPanelProps) {
       },
       center: [position.x, position.y],
       zoom: 16,
-      attributionControl: true
+      attributionControl: {}
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
