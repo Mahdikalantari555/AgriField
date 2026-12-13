@@ -13,16 +13,24 @@ export async function exportObservations(records: Observation[]): Promise<void> 
   const categoryLabels = new Map(OBSERVATION_CATEGORIES.map((item) => [item.value, item.label]));
   const severityLabels = new Map(SEVERITIES.map((item) => [item.value, item.label]));
 
-  const rows = records.map((record) => ({
-    ID: record.id,
-    DateTime: record.timestamp,
-    X: record.x,
-    Y: record.y,
-    GPS_Accuracy_m: record.gps_accuracy_m,
-    Position_DateTime: record.position_timestamp,
-    Observation: categoryLabels.get(record.observation_type) ?? record.observation_type,
-    Severity: severityLabels.get(record.severity) ?? record.severity
-  }));
+  const rows = records.map((record) => {
+    const savedAt = new Date(record.timestamp);
+    return {
+      ID: record.id,
+      Recorded_At_ISO_UTC: record.timestamp,
+      Recorded_Date_Local: new Intl.DateTimeFormat("en-CA").format(savedAt),
+      Recorded_Time_Local: new Intl.DateTimeFormat("en-GB", {
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+      }).format(savedAt),
+      X_Longitude: record.x,
+      Y_Latitude: record.y,
+      GPS_Accuracy_m: record.gps_accuracy_m,
+      Position_DateTime_ISO: record.position_timestamp,
+      Position_Source: record.position_source ?? "gps",
+      Observation: categoryLabels.get(record.observation_type) ?? record.observation_type,
+      Severity: severityLabels.get(record.severity) ?? record.severity
+    };
+  });
 
   const workbook = XLSX.utils.book_new();
   const worksheet = XLSX.utils.json_to_sheet(rows);
