@@ -1,0 +1,16 @@
+schema: spec-driven
+context: |
+  AgriField is an Android-first, offline-first field observation app.
+  The web target exists for rapid UI preview and development.
+  Keep the product deliberately small: qualitative observations, point coordinates,
+  GPS accuracy, optional satellite map inspection, local persistence, and XLSX export.
+rules:
+  proposal:
+    - Preserve the agreed v1 scope; do not introduce backend, accounts, dashboards, or farm hierarchies.
+  specs:
+    - Use WGS84 coordinates with X=longitude and Y=latitude.
+    - GPS accuracy is an estimate in meters, never a guarantee.
+    - The map is opened only from the location control, never shown on the home screen.
+  design:
+    - Keep platform-specific APIs behind small services.
+    - Prefer native Android capabilities while keeping the web preview functional.
