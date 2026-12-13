@@ -22,13 +22,19 @@ Android-first, offline-first agricultural field observation app. The web target 
 
 ## Web preview
 
+**Hosted preview:** https://mahdikalantari555.github.io/AgriField/
+
+The hosted preview uses a clearly labelled demo GPS position so the form can be explored without granting browser location permission. This is sample data, not a real observation or a real device position. Records are stored only in that browser's local IndexedDB.
+
+For local preview:
+
 ```bash
 npm install
 cp .env.example .env.local
 npm run dev
 ```
 
-The example environment enables a clearly labelled-in-code demo location for visual preview. Remove or set VITE_DEMO_GPS=false to use real browser geolocation. Browser geolocation requires permission and a secure context (localhost or HTTPS).
+The example environment enables a clearly labelled demo location. Set `VITE_DEMO_GPS=false` to test real browser geolocation. Browser geolocation requires permission and a secure context (localhost or HTTPS).
 
 Create a production web build:
 
@@ -36,6 +42,12 @@ Create a production web build:
 npm run build
 npm run preview
 ```
+
+## Validation and deployment
+
+GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Pushes to `main` and the initial feature branch also publish the web preview to GitHub Pages.
+
+The hosted preview is a UI/demo environment. Do not use its demo coordinates for field data collection.
 
 ## Android
 
@@ -48,7 +60,7 @@ npm run cap:sync
 npm run android
 ```
 
-Build and run the app from Android Studio. For subsequent frontend changes, run npm run cap:sync before rebuilding.
+Build and run the app from Android Studio. For subsequent frontend changes, run `npm run cap:sync` before rebuilding.
 
 The Android app uses the native Capacitor Geolocation plugin. Test location permission and GPS behavior on a physical Android device; emulator location may be simulated.
 
@@ -56,8 +68,8 @@ The Android app uses the native Capacitor Geolocation plugin. Test location perm
 
 MapLibre displays a raster satellite basemap. The default tile source is Esri World Imagery and its attribution is shown on the map. Configure another provider using:
 
-- VITE_SATELLITE_TILE_URL
-- VITE_SATELLITE_ATTRIBUTION
+- `VITE_SATELLITE_TILE_URL`
+- `VITE_SATELLITE_ATTRIBUTION`
 
 Satellite imagery needs an internet connection. Follow the selected provider's attribution, licensing, and usage terms.
 
@@ -71,11 +83,11 @@ The XLSX export includes ID, timestamp, X, Y, GPS accuracy, position timestamp, 
 
 The initial change is documented at:
 
-openspec/changes/bootstrap-agrifield-field-observation-app/
+`openspec/changes/bootstrap-agrifield-field-observation-app/`
 
 It defines the proposal, design, capability specs, and implementation/validation tasks.
 
-## Important limitations of the initial scaffold
+## Important limitations
 
 - No cloud backup or cross-device synchronization.
 - Browser preview data and Android app data are separate local stores.
