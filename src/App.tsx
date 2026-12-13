@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
-import { acquirePosition, watchDevicePosition } from "./location";
+import { acquirePosition } from "./location";
 import { exportObservations } from "./export";
 import { MapPanel } from "./MapPanel";
 import {
@@ -38,27 +38,14 @@ export default function App() {
   const [severity, setSeverity] = useState<Severity>("medium");
   const [position, setPosition] = useState<DevicePosition | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
-  const [watching, setWatching] = useState(false);
+  const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
-  const stopWatchRef = useRef<null | (() => Promise<void>)>(null);
 
   const canSave = useMemo(() => Boolean(position) && !saving, [position, saving]);
-
-  async function stopTracking() {
-    const stop = stopWatchRef.current;
-    stopWatchRef.current = null;
-    if (stop) await stop();
-    setWatching(false);
-  }
-
-  useEffect(() => () => {
-    const stop = stopWatchRef.current;
-    if (stop) void stop();
-  }, []);
 
   async function handleGetPosition() {
     setGpsBusy(true);
@@ -73,39 +60,9 @@ export default function App() {
     }
   }
 
-  async function handleStartTracking() {
-    setError("");
-    setNotice("");
-    try {
-      if (stopWatchRef.current) await stopTracking();
-      const stop = await watchDevicePosition(
-        (nextPosition) => {
-          setPosition(nextPosition);
-          setError("");
-        },
-        (reason) => setError(reason.message)
-      );
-      stopWatchRef.current = stop;
-      setWatching(true);
-      setNotice("ردیابی زنده GPS فعال شد.");
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "شروع ردیابی GPS ناموفق بود.");
-      setWatching(false);
-    }
-  }
-
-  async function handleStopTracking() {
-    try {
-      await stopTracking();
-      setNotice("ردیابی زنده متوقف شد.");
-    } catch {
-      setError("توقف ردیابی GPS ناموفق بود.");
-    }
-  }
-
   async function openNewObservation() {
-    await stopTracking();
     setCategory("mite");
+    setDescription("");
     setSeverity("medium");
     setPosition(null);
     setError("");
@@ -114,13 +71,11 @@ export default function App() {
   }
 
   async function handleMapPositionChange(nextPosition: DevicePosition) {
-    if (nextPosition.source === "manual" && stopWatchRef.current) await stopTracking();
     setPosition(nextPosition);
   }
 
   async function handleSave() {
     if (!position) return;
-    await stopTracking();
     setSaving(true);
     setError("");
     try {
@@ -133,7 +88,8 @@ export default function App() {
         position_timestamp: position.timestamp,
         position_source: position.source ?? "gps",
         observation_type: category,
-        severity
+        severity,
+        description: description.trim() || undefined
       };
       await db.observations.add(record);
       setNotice("مشاهده با تاریخ، ساعت و مختصات ثبت شد.");
@@ -217,7 +173,7 @@ export default function App() {
                     <span>زمان ثبت: {formatDate(record.timestamp)}</span>
                     <span>{record.position_source === "manual" ? "نقطه دستی" : `دقت GPS: ${Math.round(record.gps_accuracy_m)} متر`}</span>
                   </div>
-                  <div className="coordinates" dir="ltr">
+                          <div className="coordinates" dir="ltr">
                     {record.y.toFixed(6)}, {record.x.toFixed(6)}
                   </div>
                 </article>
@@ -229,7 +185,7 @@ export default function App() {
         </section>
       ) : (
         <section className="form-screen">
-          <button className="back-button" onClick={async () => { await stopTracking(); setScreen("home"); }}>→ بازگشت</button>
+          <button className="back-button" onClick={() => setScreen("home")}>→ بازگشت</button>
           <div className="form-title">
             <p className="eyebrow">NEW RECORD</p>
             <h1>ثبت مشاهده</h1>
@@ -268,18 +224,6 @@ export default function App() {
                 انتخاب روی نقشه
               </button>
             </div>
-            <div className="tracking-actions">
-              {!watching ? (
-                <button className="secondary-button tracking-button" onClick={handleStartTracking}>
-                  شروع ردیابی زنده GPS
-                </button>
-              ) : (
-                <button className="secondary-button tracking-button tracking-active" onClick={handleStopTracking}>
-                  توقف ردیابی زنده
-                </button>
-              )}
-              {watching && <span className="tracking-status"><i /> موقعیت در حال به‌روزرسانی است</span>}
-            </div>
           </div>
 
           <div className="form-section">
@@ -296,6 +240,21 @@ export default function App() {
                 </button>
               ))}
             </div>
+          </div>
+
+          <div className="form-section">
+            <label className="field-heading" htmlFor="observation-description">
+              <strong>{category === "other" ? "شرح مورد (اختیاری)" : "توضیحات تکمیلی (اختیاری)"}</strong>
+            </label>
+            <textarea
+              id="observation-description"
+              className="description-input"
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder={category === "other" ? "مشاهده یا مورد دیگری که در فهرست نیست را شرح دهید..." : "جزئیات بیشتر درباره مشاهده را بنویسید..."}
+              rows={3}
+              maxLength={1000}
+            />
           </div>
 
           <div className="form-section severity-section">

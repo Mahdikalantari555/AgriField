@@ -98,3 +98,8 @@ h1 { margin: 0; font-size: 25px; line-height: 1.5; font-weight: 800; }
 .tracking-active { border-color: #e8c9c4; color: #a64b42; background: #fffafa; }
 .tracking-status { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: 10px; }
 .tracking-status i { width: 7px; height: 7px; border-radius: 50%; background: #55a66c; box-shadow: 0 0 0 3px #55a66c22; }
+
+.description-input { display: block; width: 100%; min-height: 86px; resize: vertical; padding: 11px 12px; border: 1px solid #e1e9df; border-radius: 11px; outline: none; color: #26382b; background: #fbfcfa; font: inherit; font-size: 12px; line-height: 1.8; }
+.description-input:focus { border-color: #75a982; box-shadow: 0 0 0 3px #75a98220; }
+.description-input::placeholder { color: #9aa59b; }
+.record-description { margin: 9px 0 0; color: #5f6e62; font-size: 11px; line-height: 1.8; white-space: pre-wrap; }

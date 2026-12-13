@@ -40,4 +40,6 @@ export interface Observation {
   position_source?: PositionSource;
   observation_type: ObservationCategory;
   severity: Severity;
+  /** Optional field notes supplied by the observer. */
+  description?: string;
 }

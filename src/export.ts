@@ -28,7 +28,8 @@ export async function exportObservations(records: Observation[]): Promise<void> 
       Position_DateTime_ISO: record.position_timestamp,
       Position_Source: record.position_source ?? "gps",
       Observation: categoryLabels.get(record.observation_type) ?? record.observation_type,
-      Severity: severityLabels.get(record.severity) ?? record.severity
+      Severity: severityLabels.get(record.severity) ?? record.severity,
+      Description: record.description ?? ""
     };
   });
 
