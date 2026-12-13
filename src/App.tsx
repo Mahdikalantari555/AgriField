@@ -113,6 +113,11 @@ export default function App() {
     setScreen("new");
   }
 
+  async function handleMapPositionChange(nextPosition: DevicePosition) {
+    if (nextPosition.source === "manual" && stopWatchRef.current) await stopTracking();
+    setPosition(nextPosition);
+  }
+
   async function handleSave() {
     if (!position) return;
     await stopTracking();
@@ -320,7 +325,7 @@ export default function App() {
       {mapOpen && position && (
         <MapPanel
           position={position}
-          onPositionChange={setPosition}
+          onPositionChange={(nextPosition) => { void handleMapPositionChange(nextPosition); }}
           onClose={() => setMapOpen(false)}
         />
       )}
