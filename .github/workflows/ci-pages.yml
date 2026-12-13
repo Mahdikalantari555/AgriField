@@ -1,25 +1,24 @@
-name: Validate and deploy AgriField
+name: Validate, build Android APK, and deploy AgriField
 
 on:
   push:
     branches:
       - main
-      - feat/agrifield-field-observations-v1
-      - feat/real-gps-live-map-timestamp
   pull_request:
     branches:
       - main
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: agrifield-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  group: agrifield-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  web-build:
+    name: Web build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -29,9 +28,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Type-check and build web app
         run: npm run build
@@ -39,16 +39,30 @@ jobs:
           GITHUB_ACTIONS: "true"
           VITE_DEMO_GPS: "false"
 
-      - name: Publish GitHub Pages branch
+      - name: Upload Pages artifact
         if: github.event_name != 'pull_request'
-        uses: peaceiris/actions-gh-pages@v4
+        uses: actions/upload-pages-artifact@v3
         with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: ./dist
-          publish_branch: gh-pages
-          force_orphan: true
+          path: ./dist
+
+  deploy-pages:
+    name: Deploy GitHub Pages
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: web-build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
 
   android-build:
+    name: Build Android debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -64,8 +78,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - name: Configure preinstalled Android SDK
+      - name: Configure Android SDK
         run: echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> "$GITHUB_ENV"
 
       - name: Accept Android SDK licenses
@@ -80,17 +95,17 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
 
       - name: Install JavaScript dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Generate Android project
         run: npx cap add android
 
       - name: Sync web assets and native plugins
-        run: npm run cap:sync
+        run: npx cap sync android
 
       - name: Build debug APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -98,3 +113,4 @@ jobs:
           name: agrifield-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 14
