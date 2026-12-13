@@ -20,8 +20,8 @@
 
 ## Validation
 
-- [ ] Install dependencies and run the production web build in a Node environment.
-- [ ] Generate the native Android project with Capacitor.
+- [x] Install dependencies and run the production web build in GitHub Actions (Node 22).
+- [ ] Generate the native Android project with Capacitor and compile a debug APK in GitHub Actions.
 - [ ] Build a debug APK with Android SDK/Studio.
 - [ ] Validate GPS permissions and location accuracy on a physical Android device.
 - [ ] Validate local persistence and XLSX sharing on Android.
