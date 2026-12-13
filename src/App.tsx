@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "./db";
-import { acquirePosition } from "./location";
+import { acquirePosition, watchDevicePosition } from "./location";
 import { exportObservations } from "./export";
 import { MapPanel } from "./MapPanel";
 import {
@@ -38,13 +38,27 @@ export default function App() {
   const [severity, setSeverity] = useState<Severity>("medium");
   const [position, setPosition] = useState<DevicePosition | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
+  const [watching, setWatching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [exportBusy, setExportBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mapOpen, setMapOpen] = useState(false);
+  const stopWatchRef = useRef<null | (() => Promise<void>)>(null);
 
   const canSave = useMemo(() => Boolean(position) && !saving, [position, saving]);
+
+  async function stopTracking() {
+    const stop = stopWatchRef.current;
+    stopWatchRef.current = null;
+    if (stop) await stop();
+    setWatching(false);
+  }
+
+  useEffect(() => () => {
+    const stop = stopWatchRef.current;
+    if (stop) void stop();
+  }, []);
 
   async function handleGetPosition() {
     setGpsBusy(true);
@@ -59,7 +73,38 @@ export default function App() {
     }
   }
 
-  function openNewObservation() {
+  async function handleStartTracking() {
+    setError("");
+    setNotice("");
+    try {
+      if (stopWatchRef.current) await stopTracking();
+      const stop = await watchDevicePosition(
+        (nextPosition) => {
+          setPosition(nextPosition);
+          setError("");
+        },
+        (reason) => setError(reason.message)
+      );
+      stopWatchRef.current = stop;
+      setWatching(true);
+      setNotice("ردیابی زنده GPS فعال شد.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "شروع ردیابی GPS ناموفق بود.");
+      setWatching(false);
+    }
+  }
+
+  async function handleStopTracking() {
+    try {
+      await stopTracking();
+      setNotice("ردیابی زنده متوقف شد.");
+    } catch {
+      setError("توقف ردیابی GPS ناموفق بود.");
+    }
+  }
+
+  async function openNewObservation() {
+    await stopTracking();
     setCategory("mite");
     setSeverity("medium");
     setPosition(null);
@@ -68,8 +113,14 @@ export default function App() {
     setScreen("new");
   }
 
+  async function handleMapPositionChange(nextPosition: DevicePosition) {
+    if (nextPosition.source === "manual" && stopWatchRef.current) await stopTracking();
+    setPosition(nextPosition);
+  }
+
   async function handleSave() {
     if (!position) return;
+    await stopTracking();
     setSaving(true);
     setError("");
     try {
@@ -80,11 +131,12 @@ export default function App() {
         y: position.y,
         gps_accuracy_m: position.accuracyM,
         position_timestamp: position.timestamp,
+        position_source: position.source ?? "gps",
         observation_type: category,
         severity
       };
       await db.observations.add(record);
-      setNotice("مشاهده با موفقیت ثبت شد.");
+      setNotice("مشاهده با تاریخ، ساعت و مختصات ثبت شد.");
       setScreen("home");
     } catch {
       setError("ذخیره اطلاعات انجام نشد. دوباره تلاش کنید.");
@@ -162,8 +214,8 @@ export default function App() {
                     </span>
                   </div>
                   <div className="record-meta">
-                    <span>{formatDate(record.timestamp)}</span>
-                    <span>دقت GPS: {Math.round(record.gps_accuracy_m)} متر</span>
+                    <span>زمان ثبت: {formatDate(record.timestamp)}</span>
+                    <span>{record.position_source === "manual" ? "نقطه دستی" : `دقت GPS: ${Math.round(record.gps_accuracy_m)} متر`}</span>
                   </div>
                   <div className="coordinates" dir="ltr">
                     {record.y.toFixed(6)}, {record.x.toFixed(6)}
@@ -177,7 +229,7 @@ export default function App() {
         </section>
       ) : (
         <section className="form-screen">
-          <button className="back-button" onClick={() => setScreen("home")}>→ بازگشت</button>
+          <button className="back-button" onClick={async () => { await stopTracking(); setScreen("home"); }}>→ بازگشت</button>
           <div className="form-title">
             <p className="eyebrow">NEW RECORD</p>
             <h1>ثبت مشاهده</h1>
@@ -191,17 +243,18 @@ export default function App() {
               </div>
               {position && (
                 <span className="location-status">
-                  {position.isDemo ? "موقعیت آزمایشی" : "دریافت شد"}
+                  {position.source === "manual" ? "نقطه ویرایش‌شده" : position.isDemo ? "موقعیت آزمایشی" : "GPS واقعی"}
                 </span>
               )}
             </div>
             {position ? (
               <div className="position-data">
                 <strong dir="ltr">{position.y.toFixed(6)} , {position.x.toFixed(6)}</strong>
-                <span>دقت GPS: حدود {position.accuracyM.toFixed(1)} متر</span>
+                <span>{position.source === "manual" ? "مختصات با انتخاب روی نقشه تعیین شده" : `دقت GPS: حدود ${position.accuracyM.toFixed(1)} متر`}</span>
+                <span>زمان دریافت موقعیت: {formatDate(position.timestamp)}</span>
               </div>
             ) : (
-              <p className="field-hint">برای ثبت مشاهده، موقعیت فعلی را دریافت کنید.</p>
+              <p className="field-hint">برای ثبت مشاهده، موقعیت واقعی دستگاه را دریافت کنید.</p>
             )}
             <div className="location-actions">
               <button className="secondary-button" onClick={handleGetPosition} disabled={gpsBusy}>
@@ -212,8 +265,20 @@ export default function App() {
                 onClick={() => setMapOpen(true)}
                 disabled={!position}
               >
-                نقشه ماهواره‌ای
+                انتخاب روی نقشه
               </button>
+            </div>
+            <div className="tracking-actions">
+              {!watching ? (
+                <button className="secondary-button tracking-button" onClick={handleStartTracking}>
+                  شروع ردیابی زنده GPS
+                </button>
+              ) : (
+                <button className="secondary-button tracking-button tracking-active" onClick={handleStopTracking}>
+                  توقف ردیابی زنده
+                </button>
+              )}
+              {watching && <span className="tracking-status"><i /> موقعیت در حال به‌روزرسانی است</span>}
             </div>
           </div>
 
@@ -257,7 +322,13 @@ export default function App() {
       )}
 
       <footer className="app-footer">AgriField · نسخه اولیه</footer>
-      {mapOpen && position && <MapPanel position={position} onClose={() => setMapOpen(false)} />}
+      {mapOpen && position && (
+        <MapPanel
+          position={position}
+          onPositionChange={(nextPosition) => { void handleMapPositionChange(nextPosition); }}
+          onClose={() => setMapOpen(false)}
+        />
+      )}
     </main>
   );
 }

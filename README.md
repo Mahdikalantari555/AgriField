@@ -6,12 +6,14 @@ Android-first, offline-first agricultural field observation app. The web target 
 
 - Qualitative observations: mite, pest, disease, water stress, drought, moisture, harvested, other.
 - Severity: low, medium, high.
-- One independent point per observation.
+- One independent point per observation; points can be repositioned by dragging the map marker or tapping the map.
 - WGS84 coordinates: X = longitude, Y = latitude.
-- GPS accuracy shown in meters.
+- GPS accuracy shown in meters; manually adjusted points are labelled separately.
+- Exact observation save timestamp stored as ISO 8601 UTC and displayed in local time.
+- Foreground real-time GPS tracking while the app is open, with an explicit start/stop control.
 - Optional satellite map, opened only from the location section.
 - Local persistence with IndexedDB.
-- XLSX export.
+- XLSX export includes UTC timestamp, local date/time, position timestamp, source and coordinates.
 - No account, backend, cloud sync, farm hierarchy, or analytics.
 
 ## Requirements
@@ -24,9 +26,7 @@ Android-first, offline-first agricultural field observation app. The web target 
 
 **Hosted preview:** https://mahdikalantari555.github.io/AgriField/
 
-The hosted preview uses a clearly labelled demo GPS position so the form can be explored without granting browser location permission. This is sample data, not a real observation or a real device position. Records are stored only in that browser's local IndexedDB.
-
-The workflow automatically publishes the built site to the `gh-pages` branch. One-time repository setup is required: open **Settings → Pages**, choose **Deploy from a branch**, select branch `gh-pages` and folder `/(root)`, then save. Once enabled, future pushes to `main` update the hosted preview automatically.
+The hosted preview uses the device/browser's real geolocation. It no longer injects demo coordinates into the production build. Grant location permission when prompted. Browser geolocation requires a secure context (localhost or HTTPS).
 
 For local preview:
 
@@ -36,7 +36,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The example environment enables a clearly labelled demo location. Set `VITE_DEMO_GPS=false` to test real browser geolocation. Browser geolocation requires permission and a secure context (localhost or HTTPS).
+The example environment can enable a clearly labelled demo location for UI exploration. Set `VITE_DEMO_GPS=false` to test real browser geolocation.
 
 Create a production web build:
 
@@ -47,9 +47,7 @@ npm run preview
 
 ## Validation and deployment
 
-GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Successful pushes to `main` and the initial feature branch publish the web preview to the `gh-pages` branch.
-
-The hosted preview is a UI/demo environment. Do not use its demo coordinates for field data collection.
+GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Successful pushes to `main` publish the web preview to the `gh-pages` branch.
 
 ## Android
 
@@ -64,7 +62,7 @@ npm run android
 
 Build and run the app from Android Studio. For subsequent frontend changes, run `npm run cap:sync` before rebuilding.
 
-The Android app uses the native Capacitor Geolocation plugin. Test location permission and GPS behavior on a physical Android device; emulator location may be simulated.
+The Android app uses the native Capacitor Geolocation plugin. Allow precise location for best accuracy. Real-time tracking works while the app is open; continuous background tracking is not included. Test location permission and GPS behavior on a physical Android device.
 
 ## Satellite map
 
@@ -79,15 +77,13 @@ Satellite imagery needs an internet connection. Follow the selected provider's a
 
 Observations are stored in the device/browser IndexedDB database. They remain available after restarting the app on that same installation/browser profile.
 
-The XLSX export includes ID, timestamp, X, Y, GPS accuracy, position timestamp, observation category, and severity. Android exports are written to Documents and opened with the native share sheet.
+The XLSX export includes an ISO UTC save timestamp, local date and time, coordinates, GPS accuracy, GPS acquisition time, point source, observation category, and severity. Android exports are written to Documents and opened with the native share sheet.
 
 ## OpenSpec
 
 The initial change is documented at:
 
 `openspec/changes/bootstrap-agrifield-field-observation-app/`
-
-It defines the proposal, design, capability specs, and implementation/validation tasks.
 
 ## Important limitations
 
