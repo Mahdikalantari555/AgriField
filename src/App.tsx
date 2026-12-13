@@ -173,7 +173,8 @@ export default function App() {
                     <span>زمان ثبت: {formatDate(record.timestamp)}</span>
                     <span>{record.position_source === "manual" ? "نقطه دستی" : `دقت GPS: ${Math.round(record.gps_accuracy_m)} متر`}</span>
                   </div>
-                          <div className="coordinates" dir="ltr">
+                  {record.description && <p className="record-description">{record.description}</p>}
+                  <div className="coordinates" dir="ltr">
                     {record.y.toFixed(6)}, {record.x.toFixed(6)}
                   </div>
                 </article>
