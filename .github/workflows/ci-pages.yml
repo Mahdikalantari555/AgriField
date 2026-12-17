@@ -118,9 +118,9 @@ jobs:
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           PERMISSIONS="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK")"
-          printf '%s\\n' "$PERMISSIONS"
+          printf '%s\n' "$PERMISSIONS"
           for permission in INTERNET ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION; do
-            printf '%s\\n' "$PERMISSIONS" | grep -q "android.permission.$permission" || {
+            printf '%s\n' "$PERMISSIONS" | grep -q "android.permission.$permission" || {
               echo "::error::APK is missing android.permission.$permission."
               exit 1
             }
