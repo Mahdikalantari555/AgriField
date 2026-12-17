@@ -10,7 +10,7 @@ Android-first, offline-first agricultural field observation app. The web target 
 - WGS84 coordinates: X = longitude, Y = latitude.
 - GPS accuracy shown in meters; manually adjusted points are labelled separately.
 - Exact observation save timestamp stored as ISO 8601 UTC and displayed in local time.
-- Foreground real-time GPS tracking while the app is open, with an explicit start/stop control.
+- One-time foreground GPS location acquisition when creating an observation; continuous/background tracking is not included.
 - Optional satellite map, opened only from the location section.
 - Local persistence with IndexedDB.
 - XLSX export includes UTC timestamp, local date/time, position timestamp, source and coordinates.
@@ -20,13 +20,13 @@ Android-first, offline-first agricultural field observation app. The web target 
 
 - Node.js 20 or newer.
 - npm.
-- For Android builds: Android Studio and a configured Android SDK.
+- For local Android builds: Android Studio and a configured Android SDK.
 
 ## Web preview
 
 **Hosted preview:** https://mahdikalantari555.github.io/AgriField/
 
-The hosted preview uses the device/browser's real geolocation. It no longer injects demo coordinates into the production build. Grant location permission when prompted. Browser geolocation requires a secure context (localhost or HTTPS).
+The hosted preview uses the device/browser's real geolocation. It does not inject demo coordinates into the production build. Grant location permission when prompted. Browser geolocation requires a secure context (localhost or HTTPS).
 
 For local preview:
 
@@ -47,22 +47,37 @@ npm run preview
 
 ## Validation and deployment
 
-GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Successful pushes to `main` publish the web preview to the `gh-pages` branch.
+GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Successful pushes to `main` deploy the generated `dist/` artifact to GitHub Pages using the official Pages deployment actions. The legacy `gh-pages` branch is not the source of truth for current deployments.
 
 ## Android
 
-Install dependencies, then generate the native Android project:
+Generate the native Android project and sync the web assets:
 
 ```bash
 npm install
+npm run build
 npx cap add android
-npm run cap:sync
+npx cap sync android
+```
+
+Open Android Studio:
+
+```bash
 npm run android
 ```
 
-Build and run the app from Android Studio. For subsequent frontend changes, run `npm run cap:sync` before rebuilding.
+Or build a debug APK from the command line:
 
-The Android app uses the native Capacitor Geolocation plugin. Allow precise location for best accuracy. Real-time tracking works while the app is open; continuous background tracking is not included. Test location permission and GPS behavior on a physical Android device.
+```bash
+cd android
+./gradlew assembleDebug
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
+
+GitHub Actions also builds a debug APK on pushes to `main`. Download the `agrifield-debug-apk` artifact from the successful workflow run; artifacts are retained for 14 days.
+
+The Android app uses the native Capacitor Geolocation plugin. Allow precise location for best accuracy. Location is acquired when requested while the app is open; continuous background tracking is not included. Test location permission and GPS behavior on a physical Android device.
 
 ## Satellite map
 
@@ -77,7 +92,7 @@ Satellite imagery needs an internet connection. Follow the selected provider's a
 
 Observations are stored in the device/browser IndexedDB database. They remain available after restarting the app on that same installation/browser profile.
 
-The XLSX export includes an ISO UTC save timestamp, local date and time, coordinates, GPS accuracy, GPS acquisition time, point source, observation category, and severity. Android exports are written to Documents and opened with the native share sheet.
+The XLSX export includes an ISO UTC save timestamp, local date and time, coordinates, GPS accuracy, GPS acquisition time, point source, observation category, severity, and optional description. Android exports are written to Documents and opened with the native share sheet.
 
 ## OpenSpec
 

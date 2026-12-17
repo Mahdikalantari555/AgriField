@@ -95,6 +95,12 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Build web assets
+        run: npm run build
+        env:
+          GITHUB_ACTIONS: "true"
+          VITE_DEMO_GPS: "false"
+
       - name: Generate Android project
         run: npx cap add android
 
