@@ -1,32 +1,32 @@
 # AgriField
 
-Android-first, offline-first agricultural field observation app. The web target is provided for UI preview and development.
+Offline-first Android app for recording agricultural field observations. The hosted web version is a preview; the Android app is designed to work without network access.
 
-## Current scope
+## Features
 
-- Qualitative observations: mite, pest, disease, water stress, drought, moisture, harvested, other.
-- Severity: low, medium, high.
-- One independent point per observation; points can be repositioned by dragging the map marker or tapping the map.
-- WGS84 coordinates: X = longitude, Y = latitude.
-- GPS accuracy shown in meters; manually adjusted points are labelled separately.
-- Exact observation save timestamp stored as ISO 8601 UTC and displayed in local time.
-- One-time foreground GPS location acquisition when creating an observation; continuous/background tracking is not included.
-- Optional satellite map, opened only from the location section.
-- Local persistence with IndexedDB.
-- XLSX export includes UTC timestamp, local date/time, position timestamp, source and coordinates.
-- No account, backend, cloud sync, farm hierarchy, or analytics.
+- Record qualitative observations: mite, pest, disease, water stress, drought, moisture, harvested, and other.
+- Select low, medium, or high severity and add optional field notes.
+- Acquire a one-time high-accuracy device location using Android's location provider (GNSS/GPS works without mobile data or Wi-Fi).
+- Adjust the observation coordinate on an offline coordinate grid; no map tiles or remote map services are requested.
+- Store observations locally in the app's IndexedDB database.
+- Export observations to XLSX in the device Documents directory and open the Android share sheet.
+- No account, backend, cloud sync, analytics, remote fonts, or in-app network dependency.
 
-## Requirements
+## Offline behavior
 
-- Node.js 20 or newer.
-- npm.
-- For local Android builds: Android Studio and a configured Android SDK.
+The Android build removes the `android.permission.INTERNET` permission from the merged application manifest. The build pipeline verifies that the final APK does not request Internet access and that fine-location permission is present.
+
+All application JavaScript, CSS, icons, and map-rendering code are bundled inside the APK. The map is a local coordinate grid, not satellite imagery. GPS acquisition can take longer without assisted-GPS/network positioning; use the device outdoors with Location enabled.
+
+The Android app's saved records remain on that installation. Uninstalling the app or clearing its storage deletes local records. There is no cloud backup or cross-device synchronization.
+
+Exporting a spreadsheet is local. The Android share sheet is a system feature; choosing an online sharing target is an explicit user action outside AgriField.
 
 ## Web preview
 
 **Hosted preview:** https://mahdikalantari555.github.io/AgriField/
 
-The hosted preview uses the device/browser's real geolocation. It does not inject demo coordinates into the production build. Grant location permission when prompted. Browser geolocation requires a secure context (localhost or HTTPS).
+The web preview requires a browser and uses browser geolocation where supported. Browser location permission and secure-context requirements apply. The offline-only Android permission restriction does not apply to the hosted website.
 
 For local preview:
 
@@ -36,73 +36,32 @@ cp .env.example .env.local
 npm run dev
 ```
 
-The example environment can enable a clearly labelled demo location for UI exploration. Set `VITE_DEMO_GPS=false` to test real browser geolocation.
+The example environment can enable a clearly labelled demo location for local UI exploration. Production builds use real location.
 
-Create a production web build:
+## Android build
 
-```bash
-npm run build
-npm run preview
-```
-
-## Validation and deployment
-
-GitHub Actions runs the TypeScript/Vite production build for pull requests and pushes to `main`. Successful pushes to `main` deploy the generated `dist/` artifact to GitHub Pages using the official Pages deployment actions. The legacy `gh-pages` branch is not the source of truth for current deployments.
-
-## Android
-
-Generate the native Android project and sync the web assets:
+Requirements: Node.js 20+, npm, JDK 21, and Android SDK platform/build tools 35.
 
 ```bash
 npm install
 npm run build
 npx cap add android
+node scripts/prepare-android-offline.mjs
 npx cap sync android
-```
-
-Open Android Studio:
-
-```bash
-npm run android
-```
-
-Or build a debug APK from the command line:
-
-```bash
 cd android
 ./gradlew assembleDebug
 ```
 
 The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub Actions also builds a debug APK on pushes to `main`. Download the `agrifield-debug-apk` artifact from the successful workflow run; artifacts are retained for 14 days.
-
-The Android app uses the native Capacitor Geolocation plugin. Allow precise location for best accuracy. Location is acquired when requested while the app is open; continuous background tracking is not included. Test location permission and GPS behavior on a physical Android device.
-
-## Satellite map
-
-MapLibre displays a raster satellite basemap. The default tile source is Esri World Imagery and its attribution is shown on the map. Configure another provider using:
-
-- `VITE_SATELLITE_TILE_URL`
-- `VITE_SATELLITE_ATTRIBUTION`
-
-Satellite imagery needs an internet connection. Follow the selected provider's attribution, licensing, and usage terms.
+GitHub Actions builds `agrifield-offline-debug-apk` on pushes to `main`. The workflow also inspects the final APK permissions and fails if Internet permission is present. Artifacts are retained for 14 days.
 
 ## Local data and export
 
-Observations are stored in the device/browser IndexedDB database. They remain available after restarting the app on that same installation/browser profile.
+Observations are stored in the device's local IndexedDB database. XLSX export includes the UTC save timestamp, local date/time, coordinates, GPS accuracy, position timestamp/source, observation category, severity, and optional description.
 
-The XLSX export includes an ISO UTC save timestamp, local date and time, coordinates, GPS accuracy, GPS acquisition time, point source, observation category, severity, and optional description. Android exports are written to Documents and opened with the native share sheet.
+## Limitations
 
-## OpenSpec
-
-The initial change is documented at:
-
-`openspec/changes/bootstrap-agrifield-field-observation-app/`
-
-## Important limitations
-
+- No satellite basemap or online geocoding in the Android app; the coordinate grid is intentionally offline.
 - No cloud backup or cross-device synchronization.
-- Browser preview data and Android app data are separate local stores.
-- Satellite map imagery is not available offline.
-- Physical-device GPS and Android XLSX sharing still require device validation.
+- Physical-device GPS behavior and spreadsheet export should be tested on the target Android device.

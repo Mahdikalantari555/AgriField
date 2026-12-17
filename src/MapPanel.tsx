@@ -8,10 +8,29 @@ interface MapPanelProps {
   onClose: () => void;
 }
 
-const TILE_URL = import.meta.env.VITE_SATELLITE_TILE_URL ||
-  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
-const TILE_ATTRIBUTION = import.meta.env.VITE_SATELLITE_ATTRIBUTION ||
-  "Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community";
+function createOfflineGrid(centerLng: number, centerLat: number): GeoJSON.FeatureCollection<GeoJSON.LineString> {
+  const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
+  const step = 0.002;
+  const longitudeStart = Math.floor((centerLng - 0.02) / step) * step;
+  const latitudeStart = Math.floor((centerLat - 0.02) / step) * step;
+
+  for (let lng = longitudeStart; lng <= centerLng + 0.02; lng += step) {
+    features.push({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: [[lng, Math.max(-85, centerLat - 0.025)], [lng, Math.min(85, centerLat + 0.025)]] }
+    });
+  }
+  for (let lat = latitudeStart; lat <= centerLat + 0.02; lat += step) {
+    const safeLat = Math.max(-85, Math.min(85, lat));
+    features.push({
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates: [[centerLng - 0.025, safeLat], [centerLng + 0.025, safeLat]] }
+    });
+  }
+  return { type: "FeatureCollection", features };
+}
 
 export function MapPanel({ position, onPositionChange, onClose }: MapPanelProps) {
   const mapElement = useRef<HTMLDivElement>(null);
@@ -28,22 +47,30 @@ export function MapPanel({ position, onPositionChange, onClose }: MapPanelProps)
       container: mapElement.current,
       style: {
         version: 8,
-        sources: {
-          satellite: {
-            type: "raster",
-            tiles: [TILE_URL],
-            tileSize: 256,
-            attribution: TILE_ATTRIBUTION
-          }
-        },
-        layers: [{ id: "satellite", type: "raster", source: "satellite" }]
+        sources: {},
+        layers: [{ id: "offline-background", type: "background", paint: { "background-color": "#e8efe7" } }]
       },
       center: [latestPosition.current.x, latestPosition.current.y],
-      zoom: 17,
-      attributionControl: {}
+      zoom: 14,
+      attributionControl: false,
+      maxZoom: 19,
+      minZoom: 2
     });
 
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    map.on("load", () => {
+      map.addSource("offline-grid", {
+        type: "geojson",
+        data: createOfflineGrid(latestPosition.current.x, latestPosition.current.y)
+      });
+      map.addLayer({
+        id: "offline-grid-lines",
+        type: "line",
+        source: "offline-grid",
+        paint: { "line-color": "#b9cbb8", "line-width": 1, "line-opacity": 0.8 }
+      });
+    });
+
     const marker = new maplibregl.Marker({ color: "#287a45", draggable: true })
       .setLngLat([latestPosition.current.x, latestPosition.current.y])
       .addTo(map);
@@ -77,7 +104,7 @@ export function MapPanel({ position, onPositionChange, onClose }: MapPanelProps)
   }, [position.x, position.y]);
 
   return (
-    <div className="map-overlay" role="dialog" aria-modal="true" aria-label="نقشه ماهواره‌ای">
+    <div className="map-overlay" role="dialog" aria-modal="true" aria-label="نقشه آفلاین مختصات">
       <header className="map-header">
         <div>
           <strong>انتخاب یا جابه‌جایی نقطه</strong>
@@ -87,7 +114,7 @@ export function MapPanel({ position, onPositionChange, onClose }: MapPanelProps)
       </header>
       <div className="map-container" ref={mapElement} />
       <footer className="map-footer">
-        <span>{position.source === "manual" ? "نقطه با انتخاب نقشه ویرایش شده" : `دقت GPS: حدود ${Math.round(position.accuracyM)} متر`}</span>
+        <span>نقشه شبکه مختصات آفلاین</span>
         <span>برای تغییر، روی نقشه بزن یا نشانگر را بکش</span>
       </footer>
     </div>

@@ -61,7 +61,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   android-build:
-    name: Build Android debug APK
+    name: Build offline Android debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -104,6 +104,9 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Enforce offline-only Android permissions
+        run: node scripts/prepare-android-offline.mjs
+
       - name: Sync web assets and native plugins
         run: npx cap sync android
 
@@ -111,10 +114,24 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
+      - name: Verify APK has no Internet permission
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          PERMISSIONS="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK")"
+          printf '%s\n' "$PERMISSIONS"
+          if printf '%s\n' "$PERMISSIONS" | grep -q "android.permission.INTERNET"; then
+            echo "::error::Offline APK unexpectedly requests INTERNET permission."
+            exit 1
+          fi
+          printf '%s\n' "$PERMISSIONS" | grep -q "android.permission.ACCESS_FINE_LOCATION" || {
+            echo "::error::APK is missing ACCESS_FINE_LOCATION."
+            exit 1
+          }
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: agrifield-debug-apk
+          name: agrifield-offline-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
