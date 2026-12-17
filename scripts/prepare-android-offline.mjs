@@ -7,10 +7,10 @@ let manifest;
 try {
   manifest = await readFile(manifestPath, "utf8");
 } catch (error) {
-  throw new Error(`Android manifest not found at ${manifestPath}. Run "npx cap add android" first.`, { cause: error });
+  throw new Error(\`Android manifest not found at \${manifestPath}. Run "npx cap add android" first.\`, { cause: error });
 }
 
-if (!/<manifest\\b/.test(manifest) || !/<application\\b/.test(manifest)) {
+if (!/<manifest\b/.test(manifest) || !/<application\b/.test(manifest)) {
   throw new Error("Generated Android manifest has an unexpected structure; refusing to modify it.");
 }
 
@@ -23,10 +23,10 @@ const requiredPermissions = [
 ];
 
 for (const permission of requiredPermissions) {
-  if (!manifest.includes(`android:name="${permission}"`)) {
+  if (!manifest.includes(\`android:name="\${permission}"\`)) {
     manifest = manifest.replace(
-      /(<application\\b)/,
-      `    <uses-permission android:name="${permission}" />\\n    $1`
+      /(<application\b)/,
+      \`    <uses-permission android:name="\${permission}" />\n    $1\`
     );
   }
 }
