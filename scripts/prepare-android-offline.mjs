@@ -10,35 +10,26 @@ try {
   throw new Error(`Android manifest not found at ${manifestPath}. Run "npx cap add android" first.`, { cause: error });
 }
 
-if (!/<manifest\b/.test(manifest) || !/<application\b/.test(manifest)) {
+if (!/<manifest\\b/.test(manifest) || !/<application\\b/.test(manifest)) {
   throw new Error("Generated Android manifest has an unexpected structure; refusing to modify it.");
 }
 
-if (!/xmlns:tools=/.test(manifest)) {
-  manifest = manifest.replace(/<manifest\b/, '<manifest xmlns:tools="http://schemas.android.com/tools"');
-}
-
-// Remove INTERNET even if a native plugin tries to merge it into the APK.
-const internetPermission = /<uses-permission\b(?=[^>]*android:name=["']android\.permission\.INTERNET["'])[^>]*\/?\s*>/g;
-manifest = manifest.replace(internetPermission, "");
-const removeInternetPermission = '    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />';
-
-if (!/android\.permission\.INTERNET["'][^>]*tools:node=["']remove/.test(manifest)) {
-  manifest = manifest.replace(/(<application\b)/, `${removeInternetPermission}\n    $1`);
-}
-
-// The host app must declare these; the Geolocation plugin alone does not.
-for (const permission of [
+// Network access is used only for optional online basemaps. Observation
+// capture, local storage, and XLSX export remain available without a network.
+const requiredPermissions = [
+  "android.permission.INTERNET",
   "android.permission.ACCESS_COARSE_LOCATION",
   "android.permission.ACCESS_FINE_LOCATION"
-]) {
+];
+
+for (const permission of requiredPermissions) {
   if (!manifest.includes(`android:name="${permission}"`)) {
     manifest = manifest.replace(
-      /(<application\b)/,
-      `    <uses-permission android:name="${permission}" />\n    $1`
+      /(<application\\b)/,
+      `    <uses-permission android:name="${permission}" />\\n    $1`
     );
   }
 }
 
 await writeFile(manifestPath, manifest);
-console.log("Android manifest configured: INTERNET removed; coarse and fine location declared.");
+console.log("Android manifest configured: optional network basemaps and coarse/fine location permissions enabled.");
