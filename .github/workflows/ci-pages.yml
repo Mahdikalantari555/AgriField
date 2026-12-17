@@ -61,7 +61,7 @@ jobs:
         uses: actions/deploy-pages@v4
 
   android-build:
-    name: Build offline Android debug APK
+    name: Build Android debug APK with optional online basemaps
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -104,7 +104,7 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
-      - name: Enforce offline-only Android permissions
+      - name: Configure Android network and location permissions
         run: node scripts/prepare-android-offline.mjs
 
       - name: Sync web assets and native plugins
