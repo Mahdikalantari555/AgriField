@@ -114,19 +114,17 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleDebug
 
-      - name: Verify APK has no Internet permission
+      - name: Verify APK network and location permissions
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           PERMISSIONS="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK")"
-          printf '%s\n' "$PERMISSIONS"
-          if printf '%s\n' "$PERMISSIONS" | grep -q "android.permission.INTERNET"; then
-            echo "::error::Offline APK unexpectedly requests INTERNET permission."
-            exit 1
-          fi
-          printf '%s\n' "$PERMISSIONS" | grep -q "android.permission.ACCESS_FINE_LOCATION" || {
-            echo "::error::APK is missing ACCESS_FINE_LOCATION."
-            exit 1
-          }
+          printf '%s\\n' "$PERMISSIONS"
+          for permission in INTERNET ACCESS_COARSE_LOCATION ACCESS_FINE_LOCATION; do
+            printf '%s\\n' "$PERMISSIONS" | grep -q "android.permission.$permission" || {
+              echo "::error::APK is missing android.permission.$permission."
+              exit 1
+            }
+          done
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
