@@ -100,7 +100,7 @@ export function MapPanel({ position, onPositionChange, onClose }: MapPanelProps)
       style: createStyle(basemapId, latestPosition.current.x, latestPosition.current.y),
       center: [latestPosition.current.x, latestPosition.current.y],
       zoom: 14,
-      attributionControl: true,
+      attributionControl: {},
       maxZoom: 19,
       minZoom: 2
     });
